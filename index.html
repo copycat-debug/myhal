@@ -1,0 +1,1534 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f7fa" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <title>DoneFlow | Firebase Calendar To-Do</title>
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div id="loading-cover" class="loading-cover hidden" aria-live="polite">
+    <div class="loading-card glass-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">처리 중</p>
+    </div>
+  </div>
+
+  <main class="shell">
+    <section id="auth-view" class="auth-view" aria-labelledby="auth-title">
+      <div class="auth-card">
+        <div class="brand-row">
+          <div class="brand-mark">DF</div>
+          <div>
+            <p class="eyebrow">Firebase Calendar To-Do</p>
+            <h1 id="auth-title">DoneFlow</h1>
+          </div>
+        </div>
+
+        <div class="google-auth-box">
+          <button id="google-login-btn" class="google-login-btn" type="button" aria-label="Google 계정으로 로그인">
+            <span class="google-mark" aria-hidden="true">G</span>
+            <span>Google로 계속하기</span>
+          </button>
+        </div>
+
+        <div class="auth-note">
+          Google 계정으로만 로그인합니다. Firestore에 로그인 사용자별 할일을 분리 저장하며, 샘플 데이터는 자동 생성하지 않습니다.
+        </div>
+      </div>
+    </section>
+
+    <section id="app-view" class="app-view hidden" aria-label="DoneFlow 앱">
+      <header class="topbar">
+        <div class="brand-row compact">
+          <div class="brand-mark">DF</div>
+          <div>
+            <p class="eyebrow">DoneFlow</p>
+            <h2 id="welcome-title">할일 관리</h2>
+            <p id="user-line" class="user-line"></p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="theme-toggle" class="ghost-btn" type="button">다크 모드</button>
+          <button id="export-btn" class="ghost-btn" type="button">백업</button>
+          <label class="ghost-btn file-btn">
+            복원
+            <input id="import-input" type="file" accept="application/json" />
+          </label>
+          <button id="logout-btn" class="danger-ghost-btn" type="button">로그아웃</button>
+        </div>
+      </header>
+
+      <section class="summary-grid" aria-label="요약">
+        <article class="summary-card glass-card">
+          <span class="summary-label">전체</span>
+          <strong id="summary-total">0</strong>
+          <span class="summary-meta">등록된 할일</span>
+        </article>
+        <article class="summary-card glass-card">
+          <span class="summary-label">진행중</span>
+          <strong id="summary-active">0</strong>
+          <span class="summary-meta">남은 할일</span>
+        </article>
+        <article class="summary-card glass-card">
+          <span class="summary-label">완료</span>
+          <strong id="summary-completed">0</strong>
+          <span class="summary-meta">끝낸 할일</span>
+        </article>
+        <article class="summary-card glass-card urgent-card">
+          <span class="summary-label">주의</span>
+          <strong id="summary-urgent">0</strong>
+          <span class="summary-meta">지났거나 2일 이내</span>
+        </article>
+      </section>
+
+      <section class="calendar-layout" aria-label="달력 기반 할일 관리">
+        <section class="panel calendar-panel" aria-labelledby="calendar-heading">
+          <div class="panel-header split calendar-toolbar">
+            <div>
+              <p class="eyebrow">Calendar</p>
+              <h2 id="calendar-heading">달력</h2>
+            </div>
+            <div class="calendar-controls" aria-label="달력 이동">
+              <button id="calendar-prev" class="ghost-btn small" type="button" aria-label="이전 달">‹</button>
+              <strong id="calendar-title" class="calendar-title">0000년 0월</strong>
+              <button id="calendar-next" class="ghost-btn small" type="button" aria-label="다음 달">›</button>
+              <button id="calendar-today" class="secondary-btn small" type="button">오늘</button>
+            </div>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+          </div>
+          <div id="calendar-grid" class="calendar-grid" aria-label="월간 달력"></div>
+        </section>
+
+        <aside class="panel day-panel" aria-labelledby="selected-date-title">
+          <div class="panel-header split">
+            <div>
+              <p class="eyebrow">Selected day</p>
+              <h2 id="selected-date-title">선택 날짜</h2>
+              <p id="selected-date-meta" class="panel-subtitle">선택한 날짜의 할일</p>
+            </div>
+            <button id="selected-date-add-btn" class="primary-btn" type="button">추가</button>
+          </div>
+          <div id="day-empty" class="empty-state compact hidden">
+            <strong>이 날짜에 등록된 할일이 없습니다.</strong>
+            <p>날짜 칸의 + 버튼으로 바로 추가할 수 있습니다.</p>
+          </div>
+          <ul id="day-task-list" class="day-task-list" aria-label="선택한 날짜의 할일"></ul>
+        </aside>
+      </section>
+
+      <div class="main-grid">
+        <section class="panel todo-panel" aria-labelledby="todo-heading">
+          <div class="panel-header split">
+            <div>
+              <p class="eyebrow">Tasks</p>
+              <h2 id="todo-heading">할일 목록</h2>
+            </div>
+            <button id="open-task-modal" class="primary-btn" type="button">+ 할일 추가</button>
+          </div>
+
+          <div class="filters" aria-label="할일 필터">
+            <label>
+              검색
+              <input id="search-input" type="search" />
+            </label>
+            <label>
+              상태
+              <select id="status-filter">
+                <option value="all">전체</option>
+                <option value="active">진행중</option>
+                <option value="completed">완료</option>
+                <option value="overdue">마감 지남</option>
+                <option value="today">오늘 마감</option>
+              </select>
+            </label>
+            <label>
+              카테고리
+              <select id="category-filter"></select>
+            </label>
+            <label>
+              정렬
+              <select id="sort-select">
+                <option value="dueAsc">마감일 빠른순</option>
+                <option value="createdDesc">최근 등록순</option>
+                <option value="priorityDesc">중요도 높은순</option>
+                <option value="titleAsc">제목 가나다순</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="task-empty" class="empty-state hidden">
+            <strong>표시할 할일이 없습니다.</strong>
+            <p>필터를 바꾸거나 새 할일을 추가하세요.</p>
+          </div>
+          <ul id="task-list" class="task-list" aria-label="할일 목록"></ul>
+        </section>
+
+        <aside class="side-stack">
+          <section class="panel" aria-labelledby="category-heading">
+            <div class="panel-header split">
+              <div>
+                <p class="eyebrow">Categories</p>
+                <h2 id="category-heading">카테고리</h2>
+              </div>
+            </div>
+            <form id="category-form" class="inline-form">
+              <input id="category-name" type="text" maxlength="16" required aria-label="카테고리 이름" />
+              <input id="category-color" type="color" value="#4f46e5" aria-label="카테고리 색상" />
+              <button class="secondary-btn" type="submit">추가</button>
+            </form>
+            <ul id="category-list" class="category-list" aria-label="카테고리 목록"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="notification-heading">
+            <div class="panel-header split">
+              <div>
+                <p class="eyebrow">Alerts</p>
+                <h2 id="notification-heading">마감 알림</h2>
+              </div>
+              <button id="enable-notification-btn" class="ghost-btn small" type="button">브라우저 알림</button>
+            </div>
+            <div id="notification-list" class="notification-list"></div>
+            <p class="hint">브라우저 알림은 이 페이지가 열려 있을 때 동작합니다. 이메일 알림 기능은 제거했습니다.</p>
+          </section>
+        </aside>
+      </div>
+
+      <section class="panel stats-panel" aria-labelledby="stats-heading">
+        <div class="panel-header split">
+          <div>
+            <p class="eyebrow">Statistics</p>
+            <h2 id="stats-heading">완료 통계</h2>
+          </div>
+          <div class="stats-tabs" role="group" aria-label="통계 기간">
+            <button class="chip is-active" data-stats-range="weekly" type="button">주간</button>
+            <button class="chip" data-stats-range="monthly" type="button">월간</button>
+          </div>
+        </div>
+        <div class="stats-content">
+          <div class="stat-number-card">
+            <span id="stats-range-label">이번 주 완료율</span>
+            <strong id="stats-rate">0%</strong>
+            <p id="stats-detail" class="panel-subtitle">완료 0개 / 대상 0개</p>
+          </div>
+          <canvas id="stats-chart" width="900" height="260" aria-label="완료 통계 차트"></canvas>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="task-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">Task editor</p>
+          <h2 id="modal-title">할일 추가</h2>
+        </div>
+        <button id="close-task-modal" class="icon-btn" type="button" aria-label="닫기">×</button>
+      </div>
+      <form id="task-form" class="task-form">
+        <input id="task-id" type="hidden" />
+        <label>
+          제목
+          <input id="task-title" type="text" maxlength="80" required />
+        </label>
+        <label>
+          메모
+          <textarea id="task-memo" maxlength="800"></textarea>
+        </label>
+        <div class="form-grid">
+          <label>
+            카테고리
+            <select id="task-category" required></select>
+          </label>
+          <label>
+            마감일
+            <input id="task-due" type="date" />
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>
+            중요도
+            <select id="task-priority">
+              <option value="3">높음</option>
+              <option value="2" selected>보통</option>
+              <option value="1">낮음</option>
+            </select>
+          </label>
+          <label>
+            브라우저 알림
+            <select id="task-notify-before">
+              <option value="">알림 없음</option>
+              <option value="0">마감 당일</option>
+              <option value="1">1일 전</option>
+              <option value="2">2일 전</option>
+              <option value="7">7일 전</option>
+            </select>
+          </label>
+        </div>
+        <label class="checkbox-label">
+          <input id="task-completed" type="checkbox" />
+          완료 처리
+        </label>
+        <div class="modal-actions">
+          <button id="delete-task-btn" class="danger-ghost-btn hidden" type="button">삭제</button>
+          <div class="modal-actions-right">
+            <button class="ghost-btn" type="button" id="cancel-task-btn">취소</button>
+            <button class="primary-btn" type="submit">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+    import { getAnalytics, isSupported as analyticsIsSupported } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-analytics.js";
+    import {
+      getAuth,
+      setPersistence,
+      browserLocalPersistence,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDocs,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy,
+      serverTimestamp,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAiq8ntIDm8EguVgdh562iAauRx6N4EDRo",
+      authDomain: "dfdf-7387a.firebaseapp.com",
+      projectId: "dfdf-7387a",
+      storageBucket: "dfdf-7387a.firebasestorage.app",
+      messagingSenderId: "191777702366",
+      appId: "1:191777702366:web:97c8cedea494a4875ddd4f",
+      measurementId: "G-N4YDZ517X5"
+    };
+
+    const DEFAULT_CATEGORIES = [
+      { id: "study", name: "공부", color: "#4f46e5", locked: false, sortOrder: 10 },
+      { id: "exercise", name: "운동", color: "#16a34a", locked: false, sortOrder: 20 },
+      { id: "hobby", name: "취미", color: "#f97316", locked: false, sortOrder: 30 },
+      { id: "life", name: "생활", color: "#0ea5e9", locked: false, sortOrder: 40 }
+    ];
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    setPersistence(auth, browserLocalPersistence).catch(console.warn);
+    analyticsIsSupported().then((supported) => {
+      if (supported) getAnalytics(app);
+    }).catch(console.warn);
+
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+    const elements = {
+      authView: $("#auth-view"),
+      appView: $("#app-view"),
+      googleLoginBtn: $("#google-login-btn"),
+      welcomeTitle: $("#welcome-title"),
+      userLine: $("#user-line"),
+      themeToggle: $("#theme-toggle"),
+      exportBtn: $("#export-btn"),
+      importInput: $("#import-input"),
+      logoutBtn: $("#logout-btn"),
+      summaryTotal: $("#summary-total"),
+      summaryActive: $("#summary-active"),
+      summaryCompleted: $("#summary-completed"),
+      summaryUrgent: $("#summary-urgent"),
+      calendarTitle: $("#calendar-title"),
+      calendarGrid: $("#calendar-grid"),
+      calendarPrev: $("#calendar-prev"),
+      calendarNext: $("#calendar-next"),
+      calendarToday: $("#calendar-today"),
+      selectedDateTitle: $("#selected-date-title"),
+      selectedDateMeta: $("#selected-date-meta"),
+      selectedDateAddBtn: $("#selected-date-add-btn"),
+      dayEmpty: $("#day-empty"),
+      dayTaskList: $("#day-task-list"),
+      openTaskModal: $("#open-task-modal"),
+      searchInput: $("#search-input"),
+      statusFilter: $("#status-filter"),
+      categoryFilter: $("#category-filter"),
+      sortSelect: $("#sort-select"),
+      taskEmpty: $("#task-empty"),
+      taskList: $("#task-list"),
+      categoryForm: $("#category-form"),
+      categoryName: $("#category-name"),
+      categoryColor: $("#category-color"),
+      categoryList: $("#category-list"),
+      notificationList: $("#notification-list"),
+      enableNotificationBtn: $("#enable-notification-btn"),
+      statsRate: $("#stats-rate"),
+      statsDetail: $("#stats-detail"),
+      statsRangeLabel: $("#stats-range-label"),
+      statsChart: $("#stats-chart"),
+      taskModal: $("#task-modal"),
+      closeTaskModal: $("#close-task-modal"),
+      taskForm: $("#task-form"),
+      taskId: $("#task-id"),
+      taskTitle: $("#task-title"),
+      taskMemo: $("#task-memo"),
+      taskCategory: $("#task-category"),
+      taskDue: $("#task-due"),
+      taskPriority: $("#task-priority"),
+      taskNotifyBefore: $("#task-notify-before"),
+      taskCompleted: $("#task-completed"),
+      deleteTaskBtn: $("#delete-task-btn"),
+      cancelTaskBtn: $("#cancel-task-btn"),
+      modalTitle: $("#modal-title"),
+      toastRegion: $("#toast-region"),
+      loadingCover: $("#loading-cover"),
+      loadingText: $("#loading-text")
+    };
+
+    const state = {
+      user: null,
+      tasks: [],
+      categories: [],
+      filters: {
+        search: "",
+        status: "all",
+        category: "all",
+        sort: "dueAsc"
+      },
+      selectedDate: toDateKey(new Date()),
+      currentMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+      statsRange: "weekly",
+      unsubscribers: [],
+      isReady: false
+    };
+
+    function setLoading(isLoading, text = "처리 중") {
+      elements.loadingText.textContent = text;
+      elements.loadingCover.classList.toggle("hidden", !isLoading);
+    }
+
+    function toast(message, type = "info") {
+      const node = document.createElement("div");
+      node.className = `toast ${type}`;
+      node.textContent = message;
+      elements.toastRegion.appendChild(node);
+      setTimeout(() => node.remove(), 3200);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function cleanText(value) {
+      return String(value ?? "").trim();
+    }
+
+    function toDateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function parseDateKey(dateKey) {
+      const [year, month, day] = String(dateKey).split("-").map(Number);
+      return new Date(year, month - 1, day);
+    }
+
+    function todayStart() {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      return date;
+    }
+
+    function addDays(date, days) {
+      const next = new Date(date);
+      next.setDate(next.getDate() + days);
+      return next;
+    }
+
+    function daysUntil(dateKey) {
+      if (!dateKey) return null;
+      return Math.round((parseDateKey(dateKey).getTime() - todayStart().getTime()) / 86400000);
+    }
+
+    function formatDateKey(dateKey, options = { month: "short", day: "numeric", weekday: "short" }) {
+      if (!dateKey) return "마감일 없음";
+      return new Intl.DateTimeFormat("ko-KR", options).format(parseDateKey(dateKey));
+    }
+
+    function getWeekRange(baseDate = new Date()) {
+      const start = new Date(baseDate);
+      start.setHours(0, 0, 0, 0);
+      const mondayOffset = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - mondayOffset);
+      const end = addDays(start, 6);
+      return { start: toDateKey(start), end: toDateKey(end), startDate: start, endDate: end };
+    }
+
+    function getMonthRange(baseDate = new Date()) {
+      const startDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1);
+      const endDate = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0);
+      return { start: toDateKey(startDate), end: toDateKey(endDate), startDate, endDate };
+    }
+
+    function inRange(dateKey, start, end) {
+      return Boolean(dateKey && dateKey >= start && dateKey <= end);
+    }
+
+    function normalizeCreatedAt(value, fallback = "") {
+      if (!value) return fallback;
+      if (typeof value === "string") return value;
+      if (typeof value.toDate === "function") return value.toDate().toISOString();
+      if (typeof value.seconds === "number") return new Date(value.seconds * 1000).toISOString();
+      return fallback;
+    }
+
+    function userDocRef(uid = state.user?.uid) {
+      return doc(db, "users", uid);
+    }
+
+    function tasksCol(uid = state.user?.uid) {
+      return collection(db, "users", uid, "tasks");
+    }
+
+    function categoriesCol(uid = state.user?.uid) {
+      return collection(db, "users", uid, "categories");
+    }
+
+    function taskDocRef(id) {
+      return doc(db, "users", state.user.uid, "tasks", id);
+    }
+
+    function categoryDocRef(id) {
+      return doc(db, "users", state.user.uid, "categories", id);
+    }
+
+    function defaultCategoryId() {
+      return state.categories[0]?.id || "";
+    }
+
+    function getCategory(categoryId) {
+      return state.categories.find((category) => category.id === categoryId) || state.categories[0] || {
+        id: "uncategorized",
+        name: "미분류",
+        color: "#94a3b8"
+      };
+    }
+
+    function firebaseErrorMessage(error) {
+      const code = error?.code || "";
+      const map = {
+        "auth/popup-closed-by-user": "Google 로그인 창이 닫혔습니다.",
+        "auth/cancelled-popup-request": "이미 열린 로그인 창이 있습니다.",
+        "auth/popup-blocked": "팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도하세요.",
+        "auth/unauthorized-domain": "Firebase Authentication 승인된 도메인에 현재 도메인을 추가해야 합니다.",
+        "auth/operation-not-supported-in-this-environment": "Google 로그인은 file:// 환경에서 막힐 수 있습니다. Firebase Hosting 또는 HTTPS 환경에서 실행하세요.",
+        "permission-denied": "Firestore 권한이 거부되었습니다. firebase/firestore.rules 내용을 Firebase Console 규칙에 적용하세요."
+      };
+      return map[code] || error?.message || "처리 중 오류가 발생했습니다.";
+    }
+
+    function showAuth() {
+      elements.authView.classList.remove("hidden");
+      elements.appView.classList.add("hidden");
+    }
+
+    function showApp() {
+      elements.authView.classList.add("hidden");
+      elements.appView.classList.remove("hidden");
+    }
+
+
+    async function ensureUserBootstrap(user, preferredName = "") {
+      const displayName = cleanText(preferredName) || user.displayName || user.email?.split("@")[0] || "사용자";
+      await setDoc(userDocRef(user.uid), {
+        uid: user.uid,
+        email: user.email || "",
+        displayName,
+        updatedAt: serverTimestamp(),
+        createdAtIso: new Date().toISOString()
+      }, { merge: true });
+
+      const snapshot = await getDocs(categoriesCol(user.uid));
+      if (snapshot.empty) {
+        const batch = writeBatch(db);
+        DEFAULT_CATEGORIES.forEach((category) => {
+          batch.set(doc(db, "users", user.uid, "categories", category.id), {
+            ...category,
+            createdAt: serverTimestamp(),
+            createdAtIso: new Date().toISOString()
+          });
+        });
+        await batch.commit();
+      }
+    }
+
+    function unsubscribeAll() {
+      state.unsubscribers.forEach((unsubscribe) => unsubscribe());
+      state.unsubscribers = [];
+    }
+
+    async function startUserSession(user) {
+      setLoading(true, "데이터 불러오는 중");
+      unsubscribeAll();
+      state.user = user;
+      state.tasks = [];
+      state.categories = [];
+      state.isReady = false;
+      try {
+        await ensureUserBootstrap(user);
+        elements.welcomeTitle.textContent = `${user.displayName || user.email?.split("@")[0] || "사용자"}의 할일 관리`;
+        elements.userLine.textContent = user.email || "";
+        showApp();
+        subscribeUserData(user.uid);
+      } catch (error) {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+        showApp();
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function subscribeUserData(uid) {
+      const categoryQuery = query(categoriesCol(uid), orderBy("sortOrder", "asc"));
+      const taskQuery = query(tasksCol(uid), orderBy("createdAtIso", "desc"));
+
+      const unsubCategories = onSnapshot(categoryQuery, (snapshot) => {
+        state.categories = snapshot.docs.map((item) => {
+          const data = item.data();
+          return {
+            id: item.id,
+            name: data.name || "카테고리",
+            color: data.color || "#4f46e5",
+            locked: Boolean(data.locked),
+            sortOrder: Number(data.sortOrder || 999),
+            createdAtIso: normalizeCreatedAt(data.createdAt, data.createdAtIso || "")
+          };
+        });
+        renderAll();
+      }, (error) => {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      });
+
+      const unsubTasks = onSnapshot(taskQuery, (snapshot) => {
+        state.tasks = snapshot.docs.map((item) => {
+          const data = item.data();
+          return {
+            id: item.id,
+            title: data.title || "제목 없음",
+            memo: data.memo || "",
+            categoryId: data.categoryId || defaultCategoryId(),
+            dueDate: data.dueDate || "",
+            priority: Number(data.priority || 2),
+            completed: Boolean(data.completed),
+            completedAt: data.completedAt || null,
+            notifyBeforeDays: data.notifyBeforeDays === null || data.notifyBeforeDays === undefined ? null : Number(data.notifyBeforeDays),
+            createdAtIso: data.createdAtIso || normalizeCreatedAt(data.createdAt, ""),
+            updatedAtIso: data.updatedAtIso || normalizeCreatedAt(data.updatedAt, "")
+          };
+        });
+        renderAll();
+        checkBrowserNotifications();
+      }, (error) => {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      });
+
+      state.unsubscribers.push(unsubCategories, unsubTasks);
+    }
+
+    function renderAll() {
+      renderCategoryOptions();
+      renderCategories();
+      renderSummary();
+      renderCalendar();
+      renderSelectedDay();
+      renderTasks();
+      renderNotifications();
+      renderStats();
+    }
+
+    function renderCategoryOptions() {
+      const options = state.categories.map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join("");
+      elements.taskCategory.innerHTML = options || `<option value="">카테고리 없음</option>`;
+      elements.taskCategory.disabled = !state.categories.length;
+
+      const filterOptions = `<option value="all">전체</option>${options}`;
+      elements.categoryFilter.innerHTML = filterOptions;
+      elements.categoryFilter.value = state.filters.category;
+      if (!elements.categoryFilter.value) {
+        state.filters.category = "all";
+        elements.categoryFilter.value = "all";
+      }
+    }
+
+    function renderCategories() {
+      const counts = state.tasks.reduce((acc, task) => {
+        acc[task.categoryId] = (acc[task.categoryId] || 0) + 1;
+        return acc;
+      }, {});
+
+      elements.categoryList.innerHTML = state.categories.map((category) => `
+        <li class="category-item" style="--category-color:${category.color}">
+          <div>
+            <div class="category-name"><span class="color-dot"></span>${escapeHtml(category.name)}</div>
+            <span class="category-count">${counts[category.id] || 0}개</span>
+          </div>
+          <button class="action-btn danger" type="button" data-delete-category="${category.id}">삭제</button>
+        </li>
+      `).join("") || `<li class="empty-state compact">카테고리가 없습니다. 새 카테고리를 추가하세요.</li>`;
+    }
+
+    function dueBadge(task) {
+      if (task.completed) return { text: "완료됨", className: "done" };
+      const days = daysUntil(task.dueDate);
+      if (days === null) return { text: "마감일 없음", className: "" };
+      if (days < 0) return { text: `${Math.abs(days)}일 지남`, className: "overdue" };
+      if (days === 0) return { text: "오늘 마감", className: "today" };
+      if (days <= 2) return { text: `${days}일 남음`, className: "soon" };
+      return { text: formatDateKey(task.dueDate), className: "" };
+    }
+
+    function priorityBadge(priority) {
+      const map = {
+        3: { text: "중요도 높음", className: "priority-high" },
+        2: { text: "중요도 보통", className: "priority-medium" },
+        1: { text: "중요도 낮음", className: "priority-low" }
+      };
+      return map[Number(priority)] || map[2];
+    }
+
+    function taskItemTemplate(task, compact = false) {
+      const category = getCategory(task.categoryId);
+      const due = dueBadge(task);
+      const priority = priorityBadge(task.priority);
+      return `
+        <li class="${compact ? "day-task-item" : "task-item"} ${task.completed ? "is-completed" : ""}" data-task-row="${task.id}">
+          <input class="task-check" type="checkbox" data-toggle-task="${task.id}" ${task.completed ? "checked" : ""} aria-label="완료 체크" />
+          <div class="task-content">
+            <div class="task-title-line">
+              <strong class="task-title">${escapeHtml(task.title)}</strong>
+            </div>
+            ${task.memo ? `<p class="task-memo">${escapeHtml(task.memo)}</p>` : ""}
+            <div class="task-meta">
+              <span class="badge category-badge" style="--cat-color:${category.color}">${escapeHtml(category.name)}</span>
+              <span class="badge ${due.className}">${due.text}</span>
+              <span class="badge ${priority.className}">${priority.text}</span>
+            </div>
+          </div>
+          <div class="task-actions">
+            <button class="action-btn" type="button" data-edit-task="${task.id}">수정</button>
+            <button class="action-btn danger" type="button" data-delete-task="${task.id}">삭제</button>
+          </div>
+        </li>
+      `;
+    }
+
+    function renderSummary() {
+      const total = state.tasks.length;
+      const completed = state.tasks.filter((task) => task.completed).length;
+      const active = total - completed;
+      const urgent = state.tasks.filter((task) => {
+        const days = daysUntil(task.dueDate);
+        return !task.completed && days !== null && days <= 2;
+      }).length;
+
+      elements.summaryTotal.textContent = total;
+      elements.summaryActive.textContent = active;
+      elements.summaryCompleted.textContent = completed;
+      elements.summaryUrgent.textContent = urgent;
+    }
+
+    function tasksForDate(dateKey) {
+      return state.tasks
+        .filter((task) => task.dueDate === dateKey)
+        .sort((a, b) => Number(a.completed) - Number(b.completed) || b.priority - a.priority || a.title.localeCompare(b.title, "ko"));
+    }
+
+    function renderCalendar() {
+      const year = state.currentMonth.getFullYear();
+      const month = state.currentMonth.getMonth();
+      elements.calendarTitle.textContent = `${year}년 ${month + 1}월`;
+
+      const first = new Date(year, month, 1);
+      const start = new Date(first);
+      start.setDate(1 - first.getDay());
+      const todayKey = toDateKey(new Date());
+      const cells = [];
+
+      for (let i = 0; i < 42; i += 1) {
+        const date = addDays(start, i);
+        const dateKey = toDateKey(date);
+        const dayTasks = tasksForDate(dateKey);
+        const visibleTasks = dayTasks.slice(0, 3);
+        const otherMonth = date.getMonth() !== month;
+        const className = [
+          "calendar-cell",
+          otherMonth ? "is-other-month" : "",
+          dateKey === todayKey ? "is-today" : "",
+          dateKey === state.selectedDate ? "is-selected" : ""
+        ].filter(Boolean).join(" ");
+
+        cells.push(`
+          <div class="${className}" data-date="${dateKey}" tabindex="0">
+            <div class="calendar-cell-head">
+              <span class="day-number">${date.getDate()}</span>
+              <button class="calendar-add-btn" type="button" data-add-date="${dateKey}" aria-label="${dateKey} 할일 추가">+</button>
+            </div>
+            <div class="calendar-task-stack">
+              ${visibleTasks.map((task) => {
+                const category = getCategory(task.categoryId);
+                return `<button class="calendar-task-chip ${task.completed ? "is-done" : ""}" type="button" data-calendar-task="${task.id}" style="--cat-color:${category.color}">${escapeHtml(task.title)}</button>`;
+              }).join("")}
+              ${dayTasks.length > 3 ? `<span class="calendar-more">+${dayTasks.length - 3}개 더</span>` : ""}
+            </div>
+          </div>
+        `);
+      }
+
+      elements.calendarGrid.innerHTML = cells.join("");
+    }
+
+    function renderSelectedDay() {
+      const tasks = tasksForDate(state.selectedDate);
+      elements.selectedDateTitle.textContent = formatDateKey(state.selectedDate, { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+      elements.selectedDateMeta.textContent = `${tasks.length}개의 할일`;
+      elements.dayEmpty.classList.toggle("hidden", tasks.length > 0);
+      elements.dayTaskList.innerHTML = tasks.map((task) => taskItemTemplate(task, true)).join("");
+    }
+
+    function taskMatchesFilter(task) {
+      const search = state.filters.search.trim().toLowerCase();
+      const categoryOk = state.filters.category === "all" || task.categoryId === state.filters.category;
+      const searchOk = !search || `${task.title} ${task.memo}`.toLowerCase().includes(search);
+      const days = daysUntil(task.dueDate);
+      const statusMap = {
+        all: true,
+        active: !task.completed,
+        completed: task.completed,
+        overdue: !task.completed && days !== null && days < 0,
+        today: !task.completed && days === 0
+      };
+      return categoryOk && searchOk && Boolean(statusMap[state.filters.status]);
+    }
+
+    function sortedTasks(tasks) {
+      return [...tasks].sort((a, b) => {
+        if (state.filters.sort === "createdDesc") return String(b.createdAtIso).localeCompare(String(a.createdAtIso));
+        if (state.filters.sort === "priorityDesc") return b.priority - a.priority || String(a.dueDate || "9999-99-99").localeCompare(String(b.dueDate || "9999-99-99"));
+        if (state.filters.sort === "titleAsc") return a.title.localeCompare(b.title, "ko");
+        const aDue = a.dueDate || "9999-99-99";
+        const bDue = b.dueDate || "9999-99-99";
+        return aDue.localeCompare(bDue) || Number(a.completed) - Number(b.completed) || b.priority - a.priority;
+      });
+    }
+
+    function renderTasks() {
+      const tasks = sortedTasks(state.tasks.filter(taskMatchesFilter));
+      elements.taskEmpty.classList.toggle("hidden", tasks.length > 0);
+      elements.taskList.innerHTML = tasks.map((task) => taskItemTemplate(task)).join("");
+    }
+
+    function renderNotifications() {
+      const alertTasks = state.tasks
+        .filter((task) => {
+          const days = daysUntil(task.dueDate);
+          return !task.completed && days !== null && days <= 7;
+        })
+        .sort((a, b) => daysUntil(a.dueDate) - daysUntil(b.dueDate));
+
+      if (!alertTasks.length) {
+        elements.notificationList.innerHTML = `<div class="empty-state compact"><strong>마감 알림 없음</strong><p>7일 이내 마감할 진행중 할일이 없습니다.</p></div>`;
+        return;
+      }
+
+      elements.notificationList.innerHTML = alertTasks.map((task) => {
+        const due = dueBadge(task);
+        return `
+          <article class="notification-item">
+            <div class="notification-title">
+              <span>${escapeHtml(task.title)}</span>
+              <span class="badge ${due.className}">${due.text}</span>
+            </div>
+            <p>${formatDateKey(task.dueDate, { year: "numeric", month: "long", day: "numeric", weekday: "short" })}</p>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderStats() {
+      const range = state.statsRange === "weekly" ? getWeekRange(new Date()) : getMonthRange(new Date());
+      const periodTasks = state.tasks.filter((task) => inRange(task.dueDate, range.start, range.end));
+      const completedTasks = periodTasks.filter((task) => task.completed);
+      const rate = periodTasks.length ? Math.round((completedTasks.length / periodTasks.length) * 100) : 0;
+
+      elements.statsRangeLabel.textContent = state.statsRange === "weekly" ? "이번 주 완료율" : "이번 달 완료율";
+      elements.statsRate.textContent = `${rate}%`;
+      elements.statsDetail.textContent = `완료 ${completedTasks.length}개 / 대상 ${periodTasks.length}개`;
+
+      const buckets = state.statsRange === "weekly" ? buildWeeklyBuckets(range) : buildMonthlyBuckets(range);
+      drawStatsChart(buckets);
+    }
+
+    function buildWeeklyBuckets(range) {
+      return Array.from({ length: 7 }, (_, index) => {
+        const date = addDays(range.startDate, index);
+        const key = toDateKey(date);
+        const items = state.tasks.filter((task) => task.dueDate === key);
+        return {
+          label: new Intl.DateTimeFormat("ko-KR", { weekday: "short" }).format(date),
+          total: items.length,
+          completed: items.filter((task) => task.completed).length
+        };
+      });
+    }
+
+    function buildMonthlyBuckets(range) {
+      const buckets = [];
+      let cursor = new Date(range.startDate);
+      let index = 1;
+      while (cursor <= range.endDate) {
+        const start = new Date(cursor);
+        const end = new Date(cursor);
+        end.setDate(Math.min(end.getDate() + 6, range.endDate.getDate()));
+        const startKey = toDateKey(start);
+        const endKey = toDateKey(end);
+        const items = state.tasks.filter((task) => inRange(task.dueDate, startKey, endKey));
+        buckets.push({
+          label: `${index}주`,
+          total: items.length,
+          completed: items.filter((task) => task.completed).length
+        });
+        cursor = addDays(end, 1);
+        index += 1;
+      }
+      return buckets;
+    }
+
+    function drawStatsChart(buckets) {
+      const canvas = elements.statsChart;
+      const ratio = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(420, Math.floor(rect.width * ratio));
+      canvas.height = Math.floor(230 * ratio);
+      const ctx = canvas.getContext("2d");
+      const styles = getComputedStyle(document.documentElement);
+      const textColor = styles.getPropertyValue("--text-secondary").trim();
+      const borderColor = styles.getPropertyValue("--border-color").trim();
+      const accentColor = styles.getPropertyValue("--accent-color").trim();
+      const surfaceHover = styles.getPropertyValue("--surface-hover").trim();
+      const width = canvas.width;
+      const height = canvas.height;
+      const padding = 34 * ratio;
+      const chartHeight = height - padding * 2;
+      const maxValue = Math.max(1, ...buckets.map((bucket) => bucket.total));
+      const barGap = 18 * ratio;
+      const barWidth = Math.max(18 * ratio, (width - padding * 2 - barGap * (buckets.length - 1)) / buckets.length);
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 1 * ratio;
+      ctx.beginPath();
+      ctx.moveTo(padding, height - padding);
+      ctx.lineTo(width - padding, height - padding);
+      ctx.stroke();
+
+      buckets.forEach((bucket, index) => {
+        const x = padding + index * (barWidth + barGap);
+        const totalHeight = (bucket.total / maxValue) * chartHeight;
+        const completedHeight = (bucket.completed / maxValue) * chartHeight;
+        const baseY = height - padding;
+        const radius = 8 * ratio;
+
+        drawRoundRect(ctx, x, baseY - totalHeight, barWidth, totalHeight || 2 * ratio, radius, surfaceHover);
+        drawRoundRect(ctx, x, baseY - completedHeight, barWidth, completedHeight || 0, radius, accentColor);
+
+        ctx.fillStyle = textColor;
+        ctx.font = `${12 * ratio}px Pretendard, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(bucket.label, x + barWidth / 2, height - 10 * ratio);
+        ctx.fillText(`${bucket.completed}/${bucket.total}`, x + barWidth / 2, Math.max(18 * ratio, baseY - totalHeight - 8 * ratio));
+      });
+    }
+
+    function drawRoundRect(ctx, x, y, width, height, radius, color) {
+      if (height <= 0) return;
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + width - r, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+      ctx.lineTo(x + width, y + height - r);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      ctx.lineTo(x + r, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.fill();
+    }
+
+    function openTaskModal({ task = null, date = "" } = {}) {
+      if (!state.categories.length) {
+        toast("먼저 카테고리를 추가하세요.", "error");
+        return;
+      }
+      elements.taskForm.reset();
+      elements.taskId.value = task?.id || "";
+      elements.taskTitle.value = task?.title || "";
+      elements.taskMemo.value = task?.memo || "";
+      elements.taskDue.value = task?.dueDate || date || state.selectedDate || "";
+      elements.taskPriority.value = String(task?.priority || 2);
+      elements.taskNotifyBefore.value = task?.notifyBeforeDays === null || task?.notifyBeforeDays === undefined ? "" : String(task.notifyBeforeDays);
+      elements.taskCompleted.checked = Boolean(task?.completed);
+      elements.taskCategory.value = task?.categoryId || defaultCategoryId();
+      elements.modalTitle.textContent = task ? "할일 수정" : "할일 추가";
+      elements.deleteTaskBtn.classList.toggle("hidden", !task);
+      elements.taskModal.classList.remove("hidden");
+      setTimeout(() => elements.taskTitle.focus(), 0);
+    }
+
+    function closeTaskModal() {
+      elements.taskModal.classList.add("hidden");
+    }
+
+    async function saveTask(event) {
+      event.preventDefault();
+      const id = elements.taskId.value;
+      const existing = state.tasks.find((task) => task.id === id);
+      const title = cleanText(elements.taskTitle.value);
+      if (!title) {
+        toast("제목을 입력하세요.", "error");
+        return;
+      }
+      if (!state.categories.length) {
+        toast("먼저 카테고리를 추가하세요.", "error");
+        return;
+      }
+
+      const completed = elements.taskCompleted.checked;
+      const nowIso = new Date().toISOString();
+      const notifyValue = elements.taskNotifyBefore.value;
+      const payload = {
+        title,
+        memo: cleanText(elements.taskMemo.value),
+        categoryId: elements.taskCategory.value || defaultCategoryId(),
+        dueDate: elements.taskDue.value || "",
+        priority: Number(elements.taskPriority.value || 2),
+        notifyBeforeDays: notifyValue === "" ? null : Number(notifyValue),
+        completed,
+        completedAt: completed ? (existing?.completedAt || nowIso) : null,
+        updatedAt: serverTimestamp(),
+        updatedAtIso: nowIso
+      };
+
+      setLoading(true, "저장 중");
+      try {
+        if (id) {
+          await updateDoc(taskDocRef(id), payload);
+          toast("할일을 수정했습니다.", "success");
+        } else {
+          await addDoc(tasksCol(), {
+            ...payload,
+            createdAt: serverTimestamp(),
+            createdAtIso: nowIso
+          });
+          toast("할일을 추가했습니다.", "success");
+        }
+        closeTaskModal();
+      } catch (error) {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function toggleTask(id, completed) {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return;
+      try {
+        await updateDoc(taskDocRef(id), {
+          completed,
+          completedAt: completed ? new Date().toISOString() : null,
+          updatedAt: serverTimestamp(),
+          updatedAtIso: new Date().toISOString()
+        });
+      } catch (error) {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      }
+    }
+
+    async function deleteTask(id) {
+      const task = state.tasks.find((item) => item.id === id);
+      if (!task) return;
+      if (!confirm(`'${task.title}' 할일을 삭제할까요?`)) return;
+      setLoading(true, "삭제 중");
+      try {
+        await deleteDoc(taskDocRef(id));
+        closeTaskModal();
+        toast("할일을 삭제했습니다.", "success");
+      } catch (error) {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function addCategory(event) {
+      event.preventDefault();
+      const name = cleanText(elements.categoryName.value);
+      const color = elements.categoryColor.value || "#4f46e5";
+      if (!name) return;
+      if (state.categories.some((category) => category.name === name)) {
+        toast("이미 있는 카테고리입니다.", "error");
+        return;
+      }
+      setLoading(true, "카테고리 추가 중");
+      try {
+        await addDoc(categoriesCol(), {
+          name,
+          color,
+          locked: false,
+          sortOrder: Date.now(),
+          createdAt: serverTimestamp(),
+          createdAtIso: new Date().toISOString()
+        });
+        elements.categoryForm.reset();
+        elements.categoryColor.value = "#4f46e5";
+        toast("카테고리를 추가했습니다.", "success");
+      } catch (error) {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function deleteCategory(id) {
+      const category = state.categories.find((item) => item.id === id);
+      if (!category) return;
+
+      const affectedTasks = state.tasks.filter((task) => task.categoryId === id);
+      const fallbackCategory = state.categories.find((item) => item.id !== id) || null;
+      const fallbackName = fallbackCategory?.name || "미분류";
+      const confirmMessage = affectedTasks.length
+        ? `'${category.name}' 카테고리를 삭제할까요?\n이 카테고리의 할일 ${affectedTasks.length}개는 '${fallbackName}' 카테고리로 이동합니다.`
+        : `'${category.name}' 카테고리를 삭제할까요?`;
+
+      if (!confirm(confirmMessage)) return;
+
+      setLoading(true, "카테고리 삭제 중");
+      try {
+        let batch = writeBatch(db);
+        let count = 0;
+        const nowIso = new Date().toISOString();
+        const commitIfNeeded = async (force = false) => {
+          if (count >= 430 || (force && count > 0)) {
+            await batch.commit();
+            batch = writeBatch(db);
+            count = 0;
+          }
+        };
+
+        let fallbackId = fallbackCategory?.id || "";
+        if (affectedTasks.length && !fallbackId) {
+          fallbackId = `uncategorized_${Date.now()}`;
+          batch.set(categoryDocRef(fallbackId), {
+            name: "미분류",
+            color: "#94a3b8",
+            locked: false,
+            sortOrder: Date.now(),
+            createdAt: serverTimestamp(),
+            createdAtIso: nowIso,
+            updatedAt: serverTimestamp(),
+            updatedAtIso: nowIso
+          });
+          count += 1;
+          await commitIfNeeded();
+        }
+
+        for (const task of affectedTasks) {
+          batch.update(taskDocRef(task.id), {
+            categoryId: fallbackId,
+            updatedAt: serverTimestamp(),
+            updatedAtIso: nowIso
+          });
+          count += 1;
+          await commitIfNeeded();
+        }
+
+        batch.delete(categoryDocRef(id));
+        count += 1;
+        await commitIfNeeded(true);
+
+        if (state.filters.category === id) {
+          state.filters.category = "all";
+        }
+
+        toast(
+          affectedTasks.length
+            ? `카테고리를 삭제하고 할일 ${affectedTasks.length}개를 '${fallbackName}' 카테고리로 이동했습니다.`
+            : "카테고리를 삭제했습니다.",
+          "success"
+        );
+      } catch (error) {
+        toast(firebaseErrorMessage(error), "error");
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function requestBrowserNotification() {
+      if (!("Notification" in window)) {
+        toast("이 브라우저는 알림을 지원하지 않습니다.", "error");
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        toast("브라우저 알림을 켰습니다.", "success");
+        checkBrowserNotifications(true);
+      } else {
+        toast("브라우저 알림 권한이 허용되지 않았습니다.", "error");
+      }
+    }
+
+    function notificationKey(task) {
+      return `doneflow:notified:${state.user?.uid}:${task.id}:${task.dueDate}`;
+    }
+
+    function checkBrowserNotifications(force = false) {
+      if (!("Notification" in window) || Notification.permission !== "granted" || !state.user) return;
+      state.tasks.forEach((task) => {
+        if (task.completed || task.notifyBeforeDays === null || !task.dueDate) return;
+        const days = daysUntil(task.dueDate);
+        if (days === null || days < 0 || days > task.notifyBeforeDays) return;
+        const key = notificationKey(task);
+        if (!force && localStorage.getItem(key)) return;
+        const dueText = days === 0 ? "오늘 마감" : `${days}일 후 마감`;
+        new Notification("DoneFlow 마감 알림", {
+          body: `${task.title} · ${dueText}`,
+          icon: "./assets/icon.svg"
+        });
+        localStorage.setItem(key, new Date().toISOString());
+      });
+    }
+
+    function exportBackup() {
+      const payload = {
+        app: "DoneFlow Firebase Calendar",
+        version: "3.0.0",
+        exportedAt: new Date().toISOString(),
+        user: {
+          uid: state.user.uid,
+          email: state.user.email || "",
+          displayName: state.user.displayName || ""
+        },
+        categories: state.categories,
+        tasks: state.tasks
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `doneflow-backup-${toDateKey(new Date())}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function importBackup(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        const categories = Array.isArray(payload.categories) ? payload.categories : [];
+        const tasks = Array.isArray(payload.tasks) ? payload.tasks : [];
+        if (!categories.length && !tasks.length) throw new Error("복원할 데이터가 없습니다.");
+        if (!confirm("현재 Firestore의 카테고리와 할일을 백업 파일 내용으로 교체할까요?")) return;
+        setLoading(true, "복원 중");
+        await replaceWithBackup(categories, tasks);
+        toast("백업을 복원했습니다.", "success");
+      } catch (error) {
+        toast(error.message || firebaseErrorMessage(error), "error");
+        console.error(error);
+      } finally {
+        elements.importInput.value = "";
+        setLoading(false);
+      }
+    }
+
+    async function replaceWithBackup(categories, tasks) {
+      const existingCategories = await getDocs(categoriesCol());
+      const existingTasks = await getDocs(tasksCol());
+      let batch = writeBatch(db);
+      let count = 0;
+      const commitIfNeeded = async (force = false) => {
+        if (count >= 430 || (force && count > 0)) {
+          await batch.commit();
+          batch = writeBatch(db);
+          count = 0;
+        }
+      };
+
+      existingTasks.forEach((item) => { batch.delete(item.ref); count += 1; });
+      await commitIfNeeded();
+      existingCategories.forEach((item) => { batch.delete(item.ref); count += 1; });
+      await commitIfNeeded();
+
+      const cleanCategories = (categories.length ? categories : DEFAULT_CATEGORIES).map((category, index) => ({
+        id: category.id || `category_${Date.now()}_${index}`,
+        name: cleanText(category.name) || "카테고리",
+        color: category.color || "#4f46e5",
+        locked: false,
+        sortOrder: Number(category.sortOrder || Date.now() + index),
+        createdAtIso: category.createdAtIso || new Date().toISOString()
+      }));
+
+      const categoryIds = new Set(cleanCategories.map((category) => category.id));
+      cleanCategories.forEach((category) => {
+        batch.set(categoryDocRef(category.id), {
+          ...category,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        count += 1;
+      });
+      await commitIfNeeded();
+
+      tasks.forEach((task, index) => {
+        const id = task.id || `task_${Date.now()}_${index}`;
+        const categoryId = categoryIds.has(task.categoryId) ? task.categoryId : cleanCategories[0].id;
+        batch.set(taskDocRef(id), {
+          title: cleanText(task.title) || "제목 없음",
+          memo: task.memo || "",
+          categoryId,
+          dueDate: task.dueDate || "",
+          priority: Number(task.priority || 2),
+          completed: Boolean(task.completed),
+          completedAt: task.completedAt || null,
+          notifyBeforeDays: task.notifyBeforeDays === null || task.notifyBeforeDays === undefined ? null : Number(task.notifyBeforeDays),
+          createdAt: serverTimestamp(),
+          createdAtIso: task.createdAtIso || new Date().toISOString(),
+          updatedAt: serverTimestamp(),
+          updatedAtIso: new Date().toISOString()
+        });
+        count += 1;
+      });
+      await commitIfNeeded(true);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      elements.themeToggle.textContent = theme === "dark" ? "라이트 모드" : "다크 모드";
+      localStorage.setItem("doneflow:theme", theme);
+      setTimeout(renderStats, 0);
+    }
+
+    function findTaskFromEvent(event, attr) {
+      const node = event.target.closest(`[${attr}]`);
+      if (!node) return null;
+      return state.tasks.find((task) => task.id === node.getAttribute(attr));
+    }
+
+    function bindEvents() {
+      elements.googleLoginBtn.addEventListener("click", async () => {
+        setLoading(true, "Google 로그인 중");
+        try {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          const credential = await signInWithPopup(auth, provider);
+          await ensureUserBootstrap(credential.user);
+          toast("Google 계정으로 로그인했습니다.", "success");
+        } catch (error) {
+          toast(firebaseErrorMessage(error), "error");
+          console.error(error);
+        } finally {
+          setLoading(false);
+        }
+      });
+
+      elements.logoutBtn.addEventListener("click", async () => {
+        await signOut(auth);
+        toast("로그아웃했습니다.", "success");
+      });
+
+      elements.themeToggle.addEventListener("click", () => {
+        const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        applyTheme(nextTheme);
+      });
+
+      elements.calendarPrev.addEventListener("click", () => {
+        state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() - 1, 1);
+        renderCalendar();
+      });
+
+      elements.calendarNext.addEventListener("click", () => {
+        state.currentMonth = new Date(state.currentMonth.getFullYear(), state.currentMonth.getMonth() + 1, 1);
+        renderCalendar();
+      });
+
+      elements.calendarToday.addEventListener("click", () => {
+        const today = new Date();
+        state.currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        state.selectedDate = toDateKey(today);
+        renderCalendar();
+        renderSelectedDay();
+      });
+
+      elements.calendarGrid.addEventListener("click", (event) => {
+        const addButton = event.target.closest("[data-add-date]");
+        if (addButton) {
+          const date = addButton.getAttribute("data-add-date");
+          state.selectedDate = date;
+          openTaskModal({ date });
+          renderCalendar();
+          renderSelectedDay();
+          return;
+        }
+        const chip = event.target.closest("[data-calendar-task]");
+        if (chip) {
+          const task = state.tasks.find((item) => item.id === chip.getAttribute("data-calendar-task"));
+          if (task) openTaskModal({ task });
+          return;
+        }
+        const cell = event.target.closest("[data-date]");
+        if (cell) {
+          state.selectedDate = cell.getAttribute("data-date");
+          renderCalendar();
+          renderSelectedDay();
+        }
+      });
+
+      elements.calendarGrid.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const cell = event.target.closest("[data-date]");
+        if (!cell) return;
+        state.selectedDate = cell.getAttribute("data-date");
+        renderCalendar();
+        renderSelectedDay();
+      });
+
+      elements.selectedDateAddBtn.addEventListener("click", () => openTaskModal({ date: state.selectedDate }));
+      elements.openTaskModal.addEventListener("click", () => openTaskModal({ date: state.selectedDate }));
+      elements.closeTaskModal.addEventListener("click", closeTaskModal);
+      elements.cancelTaskBtn.addEventListener("click", closeTaskModal);
+      elements.taskModal.addEventListener("click", (event) => {
+        if (event.target === elements.taskModal) closeTaskModal();
+      });
+      elements.taskForm.addEventListener("submit", saveTask);
+      elements.deleteTaskBtn.addEventListener("click", () => {
+        if (elements.taskId.value) deleteTask(elements.taskId.value);
+      });
+
+      [elements.taskList, elements.dayTaskList].forEach((list) => {
+        list.addEventListener("click", (event) => {
+          const editTask = findTaskFromEvent(event, "data-edit-task");
+          if (editTask) {
+            openTaskModal({ task: editTask });
+            return;
+          }
+          const deleteButton = event.target.closest("[data-delete-task]");
+          if (deleteButton) {
+            deleteTask(deleteButton.getAttribute("data-delete-task"));
+            return;
+          }
+        });
+        list.addEventListener("change", (event) => {
+          const checkbox = event.target.closest("[data-toggle-task]");
+          if (!checkbox) return;
+          toggleTask(checkbox.getAttribute("data-toggle-task"), checkbox.checked);
+        });
+      });
+
+      elements.searchInput.addEventListener("input", () => {
+        state.filters.search = elements.searchInput.value;
+        renderTasks();
+      });
+      elements.statusFilter.addEventListener("change", () => {
+        state.filters.status = elements.statusFilter.value;
+        renderTasks();
+      });
+      elements.categoryFilter.addEventListener("change", () => {
+        state.filters.category = elements.categoryFilter.value;
+        renderTasks();
+      });
+      elements.sortSelect.addEventListener("change", () => {
+        state.filters.sort = elements.sortSelect.value;
+        renderTasks();
+      });
+
+      elements.categoryForm.addEventListener("submit", addCategory);
+      elements.categoryList.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-delete-category]");
+        if (button) deleteCategory(button.getAttribute("data-delete-category"));
+      });
+
+      elements.enableNotificationBtn.addEventListener("click", requestBrowserNotification);
+      elements.exportBtn.addEventListener("click", exportBackup);
+      elements.importInput.addEventListener("change", () => importBackup(elements.importInput.files?.[0]));
+
+      $$("[data-stats-range]").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.statsRange = button.dataset.statsRange;
+          $$("[data-stats-range]").forEach((item) => item.classList.toggle("is-active", item === button));
+          renderStats();
+        });
+      });
+
+      window.addEventListener("resize", () => renderStats());
+    }
+
+    function init() {
+      const savedTheme = localStorage.getItem("doneflow:theme") || "light";
+      applyTheme(savedTheme);
+      bindEvents();
+
+      onAuthStateChanged(auth, async (user) => {
+        unsubscribeAll();
+        if (!user) {
+          state.user = null;
+          state.tasks = [];
+          state.categories = [];
+          showAuth();
+          setLoading(false);
+          return;
+        }
+        await startUserSession(user);
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
